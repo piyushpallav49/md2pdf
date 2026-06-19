@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>md2pdf</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+  <!-- CodeMirror 5 — plain script, works on file:// with no module issues -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/theme/dracula.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/mode/markdown/markdown.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/addon/edit/continuelist.min.js"></script>
+
+  <!-- GitHub markdown CSS for the preview pane -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.5.0/github-markdown-light.min.css">
+
+  <!-- marked.js for live preview rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+
+  <!-- Mermaid.js for diagram rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+
+  <!-- html2pdf.js for client-side PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header id="toolbar">
+    <div id="brand">md<span class="accent">2</span>pdf</div>
+
+    <div id="file-area">
+      <label id="btn-upload" for="file-input" title="Upload a markdown file">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Upload .md
+      </label>
+      <input type="file" id="file-input" accept=".md,.markdown" hidden>
+
+      <button id="btn-paste" title="Paste markdown from clipboard">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+        </svg>
+        Paste
+      </button>
+
+      <div id="filename-display">
+        <span class="dot" id="status-dot"></span>
+        <span id="filename-text">no file loaded</span>
+      </div>
+    </div>
+
+    <div id="toolbar-right">
+      <span id="status-msg"></span>
+      <button id="btn-pdf" disabled>
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span id="pdf-label">Save as PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="main">
+    <div id="editor-pane">
+      <div class="pane-label">
+        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+        </svg>
+        EDITOR
+      </div>
+      <div id="cm-editor"></div>
+    </div>
+
+    <div id="resize-handle">
+      <div class="grip-dots">
+        <span></span><span></span>
+        <span></span><span></span>
+        <span></span><span></span>
+      </div>
+    </div>
+
+    <div id="preview-pane">
+      <div class="pane-label preview-label">
+        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+        PREVIEW
+      </div>
+      <div id="preview-scroll">
+        <article id="preview" class="markdown-body">
+          <div class="empty-placeholder">Upload a <code>.md</code> file, paste text, or start typing…</div>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <footer id="statusbar">
+    <span id="stat-words">—</span>
+    <span class="sep">·</span>
+    <span id="stat-chars">—</span>
+    <span class="sep">·</span>
+    <span id="stat-lines">—</span>
+    <div class="statusbar-right">
+      <span>UTF-8</span>
+      <span class="sep">·</span>
+      <span>Markdown</span>
+    </div>
+  </footer>
+
+  <script>
+    // ── DOM refs ──────────────────────────────────────────────────────────────
+    const $ = id => document.getElementById(id)
+    const fileInput     = $('file-input')
+    const btnPdf        = $('btn-pdf')
+    const pdfLabel      = $('pdf-label')
+    const btnPaste      = $('btn-paste')
+    const filenameText  = $('filename-text')
+    const statusDot     = $('status-dot')
+    const statusMsg     = $('status-msg')
+    const preview       = $('preview')
+    const previewScroll = $('preview-scroll')
+    const editorPane    = $('editor-pane')
+    const resizeHandle  = $('resize-handle')
+    const statWords     = $('stat-words')
+    const statChars     = $('stat-chars')
+    const statLines     = $('stat-lines')
+
+    // ── State ─────────────────────────────────────────────────────────────────
+    let currentFilename = ''
+    let pdfPending = false
+    let previewTimer = null
+    let msgTimer = null
+
+    // ── marked config ─────────────────────────────────────────────────────────
+    mermaid.initialize({ startOnLoad: false, theme: 'default' })
+
+    marked.use({ gfm: true, breaks: true })
+
+    // ── CodeMirror 5 setup ────────────────────────────────────────────────────
+    const editor = CodeMirror($('cm-editor'), {
+      value: '',
+      mode: 'markdown',
+      theme: 'dracula',
+      lineNumbers: true,
+      lineWrapping: true,
+      tabSize: 2,
+      indentWithTabs: false,
+      extraKeys: { Enter: 'newlineAndIndentContinueMarkdownList' },
+      autofocus: true
+    })
+
+    editor.on('change', () => {
+      clearTimeout(previewTimer)
+      previewTimer = setTimeout(renderPreview, 100)
+      updateStats()
+    })
+
+    // ── Preview rendering ─────────────────────────────────────────────────────
+    function renderPreview() {
+      const md = editor.getValue()
+      if (!md.trim()) {
+        preview.innerHTML = '<div class="empty-placeholder">Upload a <code>.md</code> file, paste text, or start typing…</div>'
+        btnPdf.disabled = true
+        return
+      }
+      preview.innerHTML = marked.parse(md)
+      preview.querySelectorAll('pre code[class*="mermaid"]').forEach(el => {
+        const div = document.createElement('div')
+        div.className = 'mermaid'
+        div.textContent = el.textContent
+        el.closest('pre').replaceWith(div)
+      })
+      btnPdf.disabled = false
+      const diagrams = preview.querySelectorAll('.mermaid')
+      if (diagrams.length) mermaid.run({ nodes: diagrams })
+    }
+
+    // ── Status bar stats ──────────────────────────────────────────────────────
+    function updateStats() {
+      const text = editor.getValue()
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0
+      const chars = text.length
+      const lines = editor.lineCount()
+      statWords.textContent = `${words.toLocaleString()} word${words !== 1 ? 's' : ''}`
+      statChars.textContent = `${chars.toLocaleString()} char${chars !== 1 ? 's' : ''}`
+      statLines.textContent = `${lines.toLocaleString()} line${lines !== 1 ? 's' : ''}`
+    }
+
+    // ── Load content helper ───────────────────────────────────────────────────
+    function loadContent(text, label) {
+      editor.setValue(text)
+      editor.clearHistory()
+      filenameText.textContent = label
+      statusDot.classList.add('active')
+      renderPreview()
+      updateStats()
+      clearMsg()
+      editor.focus()
+    }
+
+    // ── File upload ───────────────────────────────────────────────────────────
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0]
+      fileInput.value = ''
+      if (!file) return
+      if (!file.name.match(/\.(md|markdown)$/i)) {
+        showMsg('Only .md files are supported', true)
+        return
+      }
+      const reader = new FileReader()
+      reader.onload = ev => {
+        currentFilename = file.name
+        loadContent(ev.target.result, file.name)
+      }
+      reader.onerror = () => showMsg('Failed to read file', true)
+      reader.readAsText(file, 'UTF-8')
+    })
+
+    // ── Paste from clipboard ──────────────────────────────────────────────────
+    btnPaste.addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText()
+        if (!text.trim()) { showMsg('Clipboard is empty', true); return }
+        currentFilename = ''
+        loadContent(text, 'pasted content')
+      } catch {
+        showMsg('Clipboard access denied — use Ctrl+V in the editor', true)
+      }
+    })
+
+    // ── PDF export ────────────────────────────────────────────────────────────
+    btnPdf.addEventListener('click', exportPdf)
+
+    async function svgToPng(svgEl) {
+      const rect = svgEl.getBoundingClientRect()
+      const w = rect.width || 800
+      const h = rect.height || 400
+      const svgStr = new XMLSerializer().serializeToString(svgEl)
+      const encoded = btoa(unescape(encodeURIComponent(svgStr)))
+      const img = new Image()
+      img.src = `data:image/svg+xml;base64,${encoded}`
+      await new Promise(r => { img.onload = r })
+      const canvas = document.createElement('canvas')
+      canvas.width = w * 2
+      canvas.height = h * 2
+      const ctx = canvas.getContext('2d')
+      ctx.scale(2, 2)
+      ctx.drawImage(img, 0, 0, w, h)
+      return { dataUrl: canvas.toDataURL('image/png'), w, h }
+    }
+
+    async function exportPdf() {
+      const md = editor.getValue()
+      if (!md.trim()) { showMsg('Nothing to export', true); return }
+      if (pdfPending) return
+      pdfPending = true
+      btnPdf.disabled = true
+      pdfLabel.textContent = 'Generating…'
+      clearMsg()
+
+      // Rasterize mermaid SVGs → PNG so html2canvas can capture them
+      const snapshots = []
+      for (const div of preview.querySelectorAll('.mermaid')) {
+        const svg = div.querySelector('svg')
+        if (!svg) continue
+        const { dataUrl, w, h } = await svgToPng(svg)
+        const img = document.createElement('img')
+        img.src = dataUrl
+        img.style.width = w + 'px'
+        img.style.height = h + 'px'
+        img.style.maxWidth = '100%'
+        snapshots.push({ div, html: div.innerHTML })
+        div.innerHTML = ''
+        div.appendChild(img)
+      }
+
+      try {
+        const name = (currentFilename || 'document').replace(/\.(md|markdown)$/i, '')
+        await html2pdf()
+          .set({
+            margin: [14, 18, 14, 18],
+            filename: `${name}.pdf`,
+            image: { type: 'jpeg', quality: 0.97 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+          })
+          .from(preview)
+          .save()
+        showMsg('PDF saved ✓', false)
+      } catch (err) {
+        showMsg('PDF error: ' + err.message, true)
+      } finally {
+        // Restore original SVG content
+        for (const { div, html } of snapshots) div.innerHTML = html
+        pdfPending = false
+        btnPdf.disabled = false
+        pdfLabel.textContent = 'Save as PDF'
+      }
+    }
+
+    // ── Message helpers ───────────────────────────────────────────────────────
+    function showMsg(text, isError = false) {
+      clearTimeout(msgTimer)
+      statusMsg.textContent = text
+      statusMsg.className = isError ? 'error' : 'success'
+      if (!isError) msgTimer = setTimeout(clearMsg, 3000)
+    }
+    function clearMsg() {
+      statusMsg.textContent = ''
+      statusMsg.className = ''
+    }
+
+    // ── Resize handle ─────────────────────────────────────────────────────────
+    let resizing = false
+
+    resizeHandle.addEventListener('mousedown', e => {
+      resizing = true
+      resizeHandle.classList.add('dragging')
+      document.body.style.cursor = 'col-resize'
+      document.body.style.userSelect = 'none'
+      e.preventDefault()
+    })
+
+    document.addEventListener('mousemove', e => {
+      if (!resizing) return
+      const rect = $('main').getBoundingClientRect()
+      const hw = resizeHandle.offsetWidth
+      let w = e.clientX - rect.left
+      w = Math.max(180, Math.min(rect.width - 180 - hw, w))
+      editorPane.style.cssText = `width:${w}px;flex:none`
+    })
+
+    document.addEventListener('mouseup', () => {
+      if (!resizing) return
+      resizing = false
+      resizeHandle.classList.remove('dragging')
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    })
+
+    // ── Scroll sync ───────────────────────────────────────────────────────────
+    editor.on('scroll', () => {
+      const info = editor.getScrollInfo()
+      const maxScroll = info.height - info.clientHeight
+      const ratio = maxScroll > 0 ? info.top / maxScroll : 0
+      previewScroll.scrollTop = ratio * (previewScroll.scrollHeight - previewScroll.clientHeight)
+    })
+  </script>
+</body>
+</html>
